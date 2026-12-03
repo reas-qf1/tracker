@@ -6,37 +6,41 @@ import androidx.room3.PrimaryKey
 
 @Entity(
     tableName = "tracks",
-    indices = [Index("name", "albumId", "artistIds", unique = true)],
+    indices = [Index("key", unique = true)],
 )
 data class TrackEntity(
     @PrimaryKey(autoGenerate = true)
     val trackId: Long = 0,
+    val key: String,
     val name: String,
+    val mbid: String? = null,
     val albumId: Long? = null,
-    val artists: String,
     val artistIds: List<Long>,
 )
 
 @Entity(
     tableName = "albums",
-    indices = [Index("name", "artistIds", unique = true)],
+    indices = [Index("key", unique = true)],
 )
 data class AlbumEntity(
     @PrimaryKey(autoGenerate = true)
     val albumId: Long = 0,
+    val key: String,
     val name: String,
-    val artists: String,
+    val mbid: String? = null,
     val artistIds: List<Long>,
 )
 
 @Entity(
     tableName = "artists",
-    indices = [Index("name", unique = true)],
+    indices = [Index("key", unique = true)],
 )
 data class ArtistEntity(
     @PrimaryKey(autoGenerate = true)
     val artistId: Long = 0,
+    val key: String,
     val name: String,
+    val mbid: String? = null,
 )
 
 @Entity(

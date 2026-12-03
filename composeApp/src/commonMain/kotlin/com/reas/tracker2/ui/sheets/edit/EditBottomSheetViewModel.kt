@@ -3,7 +3,7 @@ package com.reas.tracker2.ui.sheets.edit
 import androidx.lifecycle.viewModelScope
 import com.reas.tracker2.database.AppRepository
 import com.reas.tracker2.internalsServer.LocalServer
-import com.reas.tracker2.shared.RawMetadata
+import com.reas.tracker2.shared.RawTrack
 import com.reas.tracker2.shared.Scrobble
 import com.reas.tracker2.shared.ScrobbleEdit
 import com.reas.tracker2.ui.TrackerViewModel
@@ -15,9 +15,9 @@ class EditBottomSheetViewModel(
     private val nowPlayingNotificationManager: NowPlayingNotificationManager,
     private val server: LocalServer,
 ) : TrackerViewModel() {
-    fun edit(scrobble: Scrobble, newMetadata: RawMetadata) {
+    fun edit(scrobble: Scrobble, newMetadata: RawTrack) {
         viewModelScope.launch {
-            val newTrack = server.register(newMetadata)
+            val newTrack = server.registerTrack(newMetadata)
             val newScrobble = scrobble.copy(metadata = newTrack)
             nowPlayingNotificationManager.edit(newScrobble)
             repository.writeTransaction {

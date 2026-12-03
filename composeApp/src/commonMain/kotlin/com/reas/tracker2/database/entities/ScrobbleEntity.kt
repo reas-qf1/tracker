@@ -20,8 +20,6 @@ data class ScrobbleEntity(
     @PrimaryKey val id: Uuid,
     val trackId: Long,
     val isDeleted: Boolean,
-    val artists: String,
-    val albumArtists: String?,
     val timestamp: Instant,
     val duration: Duration,
     var timePlayed: Duration,

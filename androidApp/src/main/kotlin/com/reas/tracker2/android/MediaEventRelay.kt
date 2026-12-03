@@ -4,9 +4,7 @@ import android.media.MediaMetadata
 import android.media.session.PlaybackState
 import com.reas.tracker2.internalsServer.EventProcessor
 import com.reas.tracker2.internalsServer.LocalServer
-import com.reas.tracker2.shared.RawArtistList
-import com.reas.tracker2.shared.RawEvent
-import com.reas.tracker2.shared.Source
+import com.reas.tracker2.shared.*
 import com.reas.tracker2.util.NowPlayingNotificationManager
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.sync.Mutex
@@ -80,10 +78,16 @@ class MediaEventRelay(
         }
 
         val event = RawEvent.create(
-            track = metadata.title!!,
-            artists = RawArtistList.create(metadata.artist!!),
-            album = metadata.album,
-            albumArtists = metadata.albumArtist?.let { RawArtistList.create(it) },
+            track = RawTrack.create(
+                name = metadata.title!!,
+                artists = RawArtistList.Raw(metadata.artist!!),
+                album = metadata.album?.let {
+                    RawAlbum.create(
+                        name = it,
+                        artists = RawArtistList.Raw(metadata.albumArtist ?: metadata.artist!!),
+                    )
+                },
+            ),
             duration = metadata.duration.milliseconds,
             timestamp = Instant.fromEpochMilliseconds(timestamp),
             position = state.position.milliseconds,

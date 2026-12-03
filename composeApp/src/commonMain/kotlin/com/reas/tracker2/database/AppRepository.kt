@@ -14,15 +14,13 @@ import kotlin.uuid.Uuid
 class AppRepository(
     private val db: AppDatabase,
 ) : Repository {
-    private fun ArtistEntity.toObject() = Artist(name, artistId)
+    private fun ArtistEntity.toObject() = Artist(artistId, key, name, mbid)
 
     private fun Scrobble.toEntity() =
         ScrobbleEntity(
             id = id,
             trackId = metadata.id,
             isDeleted = isDeleted,
-            artists = artistsAsString,
-            albumArtists = albumArtistsAsString,
             timestamp = timestamp,
             duration = duration,
             timePlayed = timePlayed,
@@ -47,23 +45,35 @@ class AppRepository(
 
     override suspend fun <T> writeTransaction(block: suspend () -> T): T = db.useWriterConnection { block() }
 
-    override suspend fun insertTrack(name: String, artists: ArtistList, album: Album?): Long =
+    override suspend fun insertTrack(
+        key: String,
+        name: String,
+        mbid: String?,
+        artists: ArtistList,
+        album: Album?,
+    ): Long =
         db.trackDao().insertTrack(
             TrackEntity(
+                key = key,
                 name = name,
+                mbid = mbid,
                 albumId = album?.id,
-                artists = artists.raw,
                 artistIds = artists.ids,
             ),
         )
 
-    override suspend fun insertAlbum(name: String, artists: ArtistList): Long =
+    override suspend fun insertAlbum(
+        key: String,
+        name: String,
+        mbid: String?,
+        artists: ArtistList,
+    ): Long =
         db.trackDao().insertAlbum(
-            AlbumEntity(name = name, artists = artists.raw, artistIds = artists.ids),
+            AlbumEntity(key = key, name = name, mbid = mbid, artistIds = artists.ids),
         )
 
-    override suspend fun insertArtists(artists: List<String>): List<Long> =
-        db.trackDao().insertArtists(artists.map { ArtistEntity(name = it) })
+    override suspend fun insertArtist(key: String, name: String, mbid: String?): Long =
+        db.trackDao().insertArtist(ArtistEntity(key = key, name = name, mbid = mbid))
 
     override suspend fun associateArtistsWithAlbum(albumId: Long, artists: ArtistList) =
         db.trackDao().insertAlbumArtistCrossRefs(
@@ -79,20 +89,23 @@ class AppRepository(
             },
         )
 
-    override suspend fun getArtists(names: List<String>): List<Artist> = db.trackDao().getArtists(names).map { it.toObject() }
+    override suspend fun getArtist(key: String): Artist? = db.trackDao().getArtist(key)?.toObject()
 
-    override suspend fun getAlbum(name: String, artists: ArtistList): Album? = db.trackDao().getAlbum(name, artists.ids)?.toObject()
+    override suspend fun getAlbum(key: String): Album? = db.trackDao().getAlbum(key)?.toObject()
 
-    override suspend fun getTrack(name: String, artists: ArtistList, album: Album?): Track? =
-        db.trackDao().getTrack(name, artists.ids, album?.id)?.toObject()
+    override suspend fun getTrack(key: String): Track? = db.trackDao().getTrack(key)?.toObject()
 
-    suspend fun getTrackById(id: Long): Track = db.trackDao().getTrackById(id).toObject()
+    override suspend fun getArtistById(id: Long): Artist? = db.trackDao().getArtistById(id)?.toObject()
 
-    override suspend fun insertScrobble(scrobble: Scrobble) {
+    override suspend fun getAlbumById(id: Long): Album? = db.trackDao().getAlbumById(id)?.toObject()
+
+    override suspend fun getTrackById(id: Long): Track? = db.trackDao().getTrackById(id)?.toObject()
+
+    override suspend fun upsertScrobble(scrobble: Scrobble) {
         db.scrobbleDao().insert(scrobble.toEntity())
     }
 
-    override suspend fun insertScrobbles(scrobbles: List<Scrobble>) = db.scrobbleDao().insertBatch(scrobbles.map { it.toEntity() })
+    override suspend fun upsertScrobbles(scrobbles: List<Scrobble>) = db.scrobbleDao().insertBatch(scrobbles.map { it.toEntity() })
 
     suspend fun deleteScrobble(scrobble: Scrobble) = db.scrobbleDao().delete(scrobble.toEntity())
 

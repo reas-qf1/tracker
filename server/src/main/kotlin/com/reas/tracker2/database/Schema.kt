@@ -26,24 +26,24 @@ object TokenTable : UuidTable("tokens") {
 }
 
 object ArtistTable : LongIdTable("artists") {
-    val name = text("name").uniqueIndex()
+    val key = text("key").uniqueIndex()
+    val name = text("name")
+    val mbid = text("mbid").nullable()
 }
 
 object AlbumTable : LongIdTable("albums") {
+    val key = text("key").uniqueIndex()
     val name = text("name")
-    val artists = text("artists")
+    val mbid = text("mbid").nullable()
     val artistIds = text("artist_ids")
-
-    val index = uniqueIndex(name, artistIds)
 }
 
 object TrackTable : LongIdTable("tracks") {
+    val key = text("key").uniqueIndex()
     val name = text("name")
+    val mbid = text("mbid").nullable()
     val albumId = reference("album_id", AlbumTable.id).nullable()
-    val artists = text("artists")
     val artistIds = text("artist_ids")
-
-    val index = uniqueIndex(name, albumId, artistIds)
 }
 
 object AlbumArtistCrossRefTable : Table("album_artists") {
@@ -67,8 +67,6 @@ object ScrobbleTable : UuidTable("scrobbles") {
     val client = reference("client", ClientTable.id)
     val trackId = reference("track_id", TrackTable.id).index()
     val isDeleted = bool("is_deleted")
-    val artists = text("artists")
-    val albumArtists = text("album_artists").nullable()
     val timestamp = long("timestamp").transform(InstantTransformer()).index()
     val duration = long("duration").transform(DurationTransformer())
     val timePlayed = long("time_played").transform(DurationTransformer())

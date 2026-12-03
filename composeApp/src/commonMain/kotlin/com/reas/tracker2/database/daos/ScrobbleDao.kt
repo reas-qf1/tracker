@@ -99,7 +99,7 @@ interface ScrobbleDao {
 
     @Query(
         """
-        SELECT artists.artistId as id, artists.name as name, SUM(timePlayed) as timePlayed FROM scrobbles
+        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, SUM(timePlayed) as timePlayed FROM scrobbles
         JOIN track_artists ON scrobbles.trackId = track_artists.trackId
         JOIN artists ON track_artists.artistId = artists.artistId
         WHERE $inTimeRange AND $isNotSkip
@@ -110,7 +110,7 @@ interface ScrobbleDao {
 
     @Query(
         """
-        SELECT artists.artistId as id, artists.name as name, SUM(timePlayed) as timePlayed FROM scrobbles
+        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, SUM(timePlayed) as timePlayed FROM scrobbles
         JOIN track_artists ON scrobbles.trackId = track_artists.trackId
         JOIN artists ON track_artists.artistId = artists.artistId
         WHERE $inTimeRange AND $isNotSkip
@@ -121,7 +121,7 @@ interface ScrobbleDao {
 
     @Query(
         """
-        SELECT artists.artistId as id, artists.name as name, COUNT(*) as playCount FROM scrobbles
+        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, COUNT(*) as playCount FROM scrobbles
         JOIN track_artists ON scrobbles.trackId = track_artists.trackId
         JOIN artists ON track_artists.artistId = artists.artistId
         WHERE $inTimeRange AND $isFullPlay

@@ -12,10 +12,10 @@ import kotlin.uuid.Uuid
 @Serializable
 data class ScrobbleV1(
     val id: Uuid,
-    val track: IDObjectV1,
-    val artists: ArtistListV1,
-    val album: IDObjectV1? = null,
-    val albumArtists: ArtistListV1? = null,
+    val track: MetadataObjectResponseV1,
+    val artists: List<MetadataObjectResponseV1>,
+    val album: MetadataObjectResponseV1? = null,
+    val albumArtists: List<MetadataObjectResponseV1>? = null,
     val isPlaying: Boolean,
     @Serializable(with = TimestampSerializer::class)
     val timestamp: Instant,
@@ -31,18 +31,32 @@ data class ScrobbleV1(
         fun from(scrobble: Scrobble) =
             ScrobbleV1(
                 id = scrobble.id,
-                track = IDObjectV1(
+                track = MetadataObjectResponseV1(
                     id = scrobble.metadata.id,
+                    mbid = scrobble.metadata.mbid,
                     name = scrobble.track,
                 ),
-                artists = ArtistListV1.from(scrobble.artists),
+                artists = scrobble.artists.map { artist ->
+                    MetadataObjectResponseV1(
+                        id = artist.id,
+                        mbid = artist.mbid,
+                        name = artist.name,
+                    )
+                },
                 album = scrobble.asAlbum?.let {
-                    IDObjectV1(
+                    MetadataObjectResponseV1(
                         id = it.id,
+                        mbid = it.mbid,
                         name = it.name,
                     )
                 },
-                albumArtists = scrobble.albumArtists?.let { ArtistListV1.from(it) },
+                albumArtists = scrobble.albumArtists?.map { artist ->
+                    MetadataObjectResponseV1(
+                        id = artist.id,
+                        mbid = artist.mbid,
+                        name = artist.name,
+                    )
+                },
                 isPlaying = scrobble.lastPlaying,
                 timestamp = scrobble.timestamp,
                 timePlayed = scrobble.timePlayed,

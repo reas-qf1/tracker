@@ -31,18 +31,26 @@ interface TrackDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTrackArtistCrossRefs(x: List<TrackArtistCrossRef>)
 
-    @Query("SELECT * FROM artists WHERE name IN (:names)")
-    suspend fun getArtists(names: List<String>): List<ArtistEntity>
+    @Query("SELECT * FROM artists WHERE key = :key")
+    suspend fun getArtist(key: String): ArtistEntity?
 
     @Transaction
-    @Query("SELECT * FROM albums WHERE name = :name AND artistIds = :artistIds")
-    suspend fun getAlbum(name: String, artistIds: List<Long>): AlbumWithData?
+    @Query("SELECT * FROM albums WHERE key = :key")
+    suspend fun getAlbum(key: String): AlbumWithData?
 
     @Transaction
-    @Query("SELECT * FROM tracks WHERE name = :name AND artistIds = :artistIds AND albumId IS :albumId")
-    suspend fun getTrack(name: String, artistIds: List<Long>, albumId: Long?): TrackWithData?
+    @Query("SELECT * FROM tracks WHERE key = :key")
+    suspend fun getTrack(key: String): TrackWithData?
 
     @Transaction
     @Query("SELECT * FROM tracks WHERE trackId = :id")
-    suspend fun getTrackById(id: Long): TrackWithData
+    suspend fun getTrackById(id: Long): TrackWithData?
+
+    @Transaction
+    @Query("SELECT * FROM albums WHERE albumId = :id")
+    suspend fun getAlbumById(id: Long): AlbumWithData?
+
+    @Transaction
+    @Query("SELECT * FROM artists WHERE artistId = :id")
+    suspend fun getArtistById(id: Long): ArtistEntity?
 }

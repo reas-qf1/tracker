@@ -12,8 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.reas.tracker2.shared.RawAlbum
 import com.reas.tracker2.shared.RawArtistList
-import com.reas.tracker2.shared.RawMetadata
+import com.reas.tracker2.shared.RawTrack
 import com.reas.tracker2.ui.components.ConfirmRow
 import com.reas.tracker2.ui.derivedState
 import com.reas.tracker2.ui.navigation.ApplicationState
@@ -107,11 +108,18 @@ fun EditBottomSheet(
             enabled = canSave,
             modifier = Modifier.padding(12.dp),
             onConfirm = {
-                val newMetadata = RawMetadata.create(
-                    track = track,
-                    artists = RawArtistList.create(artists),
-                    album = album.ifEmpty { null },
-                    albumArtists = if (album.isEmpty()) null else RawArtistList.create(albumArtists.ifEmpty { artists }),
+                // TODO: overhaul this entire thing
+                val newMetadata = RawTrack.create(
+                    name = track,
+                    artists = RawArtistList.Raw(artists),
+                    album = if (album.isNotEmpty()) {
+                        RawAlbum.create(
+                            name = album,
+                            artists = RawArtistList.Raw(albumArtists.ifEmpty { artists }),
+                        )
+                    } else {
+                        null
+                    },
                 )
                 viewModel.edit(scrobble, newMetadata)
             },

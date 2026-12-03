@@ -9,6 +9,7 @@ import com.reas.tracker2.internalsServer.EventProcessor
 import com.reas.tracker2.internalsServer.HolePlugger
 import com.reas.tracker2.internalsServer.LocalServer
 import com.reas.tracker2.internalsServer.Repository
+import com.reas.tracker2.internalsServer.mbid.MusicBrainzClient
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -20,6 +21,7 @@ val module = module {
 
     singleOf(::EventProcessor)
     singleOf(::HolePlugger)
+    singleOf(::MusicBrainzClient)
     singleOf(::LocalServer)
 
     singleOf(::ApiV1Impl)

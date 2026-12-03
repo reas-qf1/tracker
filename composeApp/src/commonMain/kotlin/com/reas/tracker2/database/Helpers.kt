@@ -19,8 +19,10 @@ data class AlbumWithData(
     fun toObject() =
         Album(
             id = album.albumId,
+            key = album.key,
             name = album.name,
-            artists = ArtistList(artists.map { Artist(it.name, it.artistId) }, album.artists),
+            mbid = album.mbid,
+            artists = ArtistList(artists.map { Artist(it.artistId, it.key, it.name, it.mbid) }),
         )
 }
 
@@ -42,8 +44,10 @@ data class TrackWithData(
     fun toObject() =
         Track(
             id = track.trackId,
+            key = track.key,
             name = track.name,
-            artists = ArtistList(artists.map { Artist(it.name, it.artistId) }, track.artists),
+            mbid = track.mbid,
+            artists = ArtistList(artists.map { Artist(it.artistId, it.key, it.name, it.mbid) }),
             albumObject = album?.toObject(),
         )
 }
@@ -61,13 +65,7 @@ data class ScrobbleWithData(
         Scrobble(
             id = scrobble.id,
             metadata = (metadata ?: throw IllegalStateException("track id not found $scrobble"))
-                .toObject()
-                .let { t ->
-                    t.copy(
-                        artists = t.artists.copy(raw = scrobble.artists),
-                        albumObject = t.asAlbum?.copy(artists = t.albumArtists!!.copy(raw = scrobble.albumArtists!!)),
-                    )
-                },
+                .toObject(),
             isDeleted = scrobble.isDeleted,
             timestamp = scrobble.timestamp,
             duration = scrobble.duration,

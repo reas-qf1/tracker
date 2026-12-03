@@ -18,80 +18,106 @@ class DataRepository(
 
     override suspend fun <T> writeTransaction(block: suspend () -> T): T = suspendTransaction(db, readOnly = false) { block() }
 
-    override suspend fun getArtists(names: List<String>): List<Artist> =
+    override suspend fun getArtist(key: String): Artist? =
         readTransaction {
             ArtistTable
-                .select(ArtistTable.id, ArtistTable.name)
-                .where { ArtistTable.name inList names }
-                .map { Artist(it[ArtistTable.name], it[ArtistTable.id].value) }
-        }
-
-    override suspend fun getAlbum(name: String, artists: ArtistList): Album? =
-        readTransaction {
-            val album = AlbumTable
                 .selectAll()
-                .where { AlbumTable.name eq name }
-                .andWhere { AlbumTable.artistIds eq artists.ids.joinToString(",") }
+                .where { ArtistTable.key eq key }
+                .limit(1)
                 .singleOrNull()
-            if (album == null) return@readTransaction null
-            val artistIds = album[AlbumTable.artistIds].split(",").map { it.toLong() }
-            val artists = getArtistsById(artistIds)
-            return@readTransaction Album(
-                id = album[AlbumTable.id].value,
-                name = album[AlbumTable.name],
-                artists = ArtistList(artists = artists, raw = album[AlbumTable.artists]),
-            )
+                ?.let { resultRowToArtist(it) }
         }
 
-    override suspend fun getTrack(name: String, artists: ArtistList, album: Album?): Track? =
+    override suspend fun getAlbum(key: String): Album? =
         readTransaction {
-            val track = TrackTable
+            AlbumTable
                 .selectAll()
-                .where { TrackTable.name eq name }
-                .andWhere { TrackTable.artistIds eq artists.ids.joinToString(",") }
-                .andWhere { TrackTable.albumId eq album?.id }
+                .where { AlbumTable.key eq key }
+                .limit(1)
                 .singleOrNull()
-            if (track == null) return@readTransaction null
-            val artistIds = track[TrackTable.artistIds].split(",").map { it.toLong() }
-            val artists = getArtistsById(artistIds)
-            val album = track[TrackTable.albumId]?.let { getAlbumById(it.value) }
-            return@readTransaction Track(
-                id = track[TrackTable.id].value,
-                name = track[TrackTable.name],
-                artists = ArtistList(artists = artists, raw = track[TrackTable.artists]),
-                albumObject = album,
-            )
+                ?.let { resultRowToAlbum(it) }
         }
 
-    override suspend fun insertTrack(name: String, artists: ArtistList, album: Album?): Long =
-        writeTransaction {
+    override suspend fun getTrack(key: String): Track? =
+        readTransaction {
             TrackTable
+                .selectAll()
+                .where { TrackTable.key eq key }
+                .limit(1)
+                .singleOrNull()
+                ?.let { resultRowToTrack(it) }
+        }
+
+    override suspend fun getArtistById(id: Long): Artist? =
+        readTransaction {
+            getArtistsById(listOf(id)).singleOrNull()
+        }
+
+    override suspend fun getAlbumById(id: Long): Album? =
+        readTransaction {
+            AlbumTable
+                .selectAll()
+                .where { AlbumTable.id eq id }
+                .limit(1)
+                .singleOrNull()
+                ?.let { resultRowToAlbum(it) }
+        }
+
+    override suspend fun getTrackById(id: Long): Track? =
+        readTransaction {
+            TrackTable
+                .selectAll()
+                .where { TrackTable.id eq id }
+                .limit(1)
+                .singleOrNull()
+                ?.let { resultRowToTrack(it) }
+        }
+
+    override suspend fun insertArtist(key: String, name: String, mbid: String?): Long =
+        writeTransaction {
+            ArtistTable
                 .insert {
-                    it[TrackTable.name] = name
-                    it[TrackTable.artists] = artists.raw
-                    it[TrackTable.artistIds] = artists.ids.joinToString(",")
-                    it[TrackTable.albumId] = album?.id
-                }[TrackTable.id]
+                    it[ArtistTable.key] = key
+                    it[ArtistTable.name] = name
+                    it[ArtistTable.mbid] = mbid
+                }[ArtistTable.id]
                 .value
         }
 
-    override suspend fun insertAlbum(name: String, artists: ArtistList): Long =
+    override suspend fun insertAlbum(
+        key: String,
+        name: String,
+        mbid: String?,
+        artists: ArtistList,
+    ): Long =
         writeTransaction {
             AlbumTable
                 .insert {
+                    it[AlbumTable.key] = key
                     it[AlbumTable.name] = name
-                    it[AlbumTable.artists] = artists.raw
+                    it[AlbumTable.mbid] = mbid
                     it[AlbumTable.artistIds] = artists.ids.joinToString(",")
                 }[AlbumTable.id]
                 .value
         }
 
-    override suspend fun insertArtists(artists: List<String>): List<Long> =
+    override suspend fun insertTrack(
+        key: String,
+        name: String,
+        mbid: String?,
+        artists: ArtistList,
+        album: Album?,
+    ): Long =
         writeTransaction {
-            ArtistTable
-                .batchInsert(artists) {
-                    this[ArtistTable.name] = it
-                }.map { it[ArtistTable.id].value }
+            TrackTable
+                .insert {
+                    it[TrackTable.key] = key
+                    it[TrackTable.name] = name
+                    it[TrackTable.mbid] = mbid
+                    it[TrackTable.artistIds] = artists.ids.joinToString(",")
+                    it[TrackTable.albumId] = album?.id
+                }[TrackTable.id]
+                .value
         }
 
     override suspend fun associateArtistsWithAlbum(albumId: Long, artists: ArtistList) {
@@ -121,23 +147,13 @@ class DataRepository(
             scrobble?.let { resultRowToScrobble(it) }
         }
 
-    override suspend fun insertScrobble(scrobble: Scrobble) {
+    override suspend fun upsertScrobble(scrobble: Scrobble) {
         writeTransaction {
-            val userId = UserTable
-                .select(UserTable.id)
-                .where { UserTable.name eq scrobble.source.user }
-                .single()[UserTable.id]
-            val clientId = ClientTable
-                .select(ClientTable.id)
-                .where { ClientTable.user eq userId }
-                .andWhere { ClientTable.name eq scrobble.source.client }
-                .single()[ClientTable.id]
+            val (userId, clientId) = getClientIdByName(scrobble.source.user, scrobble.source.client)
             ScrobbleTable.upsert {
                 it[ScrobbleTable.id] = scrobble.id
                 it[ScrobbleTable.trackId] = scrobble.metadata.id
                 it[ScrobbleTable.isDeleted] = scrobble.isDeleted
-                it[ScrobbleTable.artists] = scrobble.artistsAsString
-                it[ScrobbleTable.albumArtists] = scrobble.albumArtistsAsString
                 it[ScrobbleTable.timestamp] = scrobble.timestamp
                 it[ScrobbleTable.duration] = scrobble.duration
                 it[ScrobbleTable.timePlayed] = scrobble.timePlayed
@@ -152,23 +168,13 @@ class DataRepository(
         }
     }
 
-    override suspend fun insertScrobbles(scrobbles: List<Scrobble>) {
+    override suspend fun upsertScrobbles(scrobbles: List<Scrobble>) {
         writeTransaction {
             ScrobbleTable.batchUpsert(scrobbles) { scrobble ->
-                val userId = UserTable
-                    .select(UserTable.id)
-                    .where { UserTable.name eq scrobble.source.user }
-                    .single()[UserTable.id]
-                val clientId = ClientTable
-                    .select(ClientTable.id)
-                    .where { ClientTable.user eq userId }
-                    .andWhere { ClientTable.name eq scrobble.source.client }
-                    .single()[ClientTable.id]
+                val (userId, clientId) = getClientIdByName(scrobble.source.user, scrobble.source.client)
                 this[ScrobbleTable.id] = scrobble.id
                 this[ScrobbleTable.trackId] = scrobble.metadata.id
                 this[ScrobbleTable.isDeleted] = scrobble.isDeleted
-                this[ScrobbleTable.artists] = scrobble.artistsAsString
-                this[ScrobbleTable.albumArtists] = scrobble.albumArtistsAsString
                 this[ScrobbleTable.timestamp] = scrobble.timestamp
                 this[ScrobbleTable.duration] = scrobble.duration
                 this[ScrobbleTable.timePlayed] = scrobble.timePlayed
@@ -273,6 +279,16 @@ class DataRepository(
                 }
         }
 
+    private fun getArtistsById(ids: List<Long>): ArtistList =
+        ArtistList(
+            ArtistTable
+                .selectAll()
+                .where { ArtistTable.id inList ids }
+                .map { resultRowToArtist(it) },
+        )
+
+    private fun getArtistsById(ids: String): ArtistList = getArtistsById(ids.split(",").map { it.toLong() })
+
     private fun getUserIdByName(user: String) =
         UserTable
             .select(UserTable.id)
@@ -307,56 +323,52 @@ class DataRepository(
         return userId to clientId
     }
 
-    private fun getArtistsById(ids: List<Long>): List<Artist> =
-        ArtistTable
-            .select(ArtistTable.id, ArtistTable.name)
-            .where { ArtistTable.id inList ids }
-            .map { Artist(it[ArtistTable.name], it[ArtistTable.id].value) }
-
-    private fun getAlbumById(id: Long): Album {
-        val album = AlbumTable
-            .selectAll()
-            .where { AlbumTable.id eq id }
-            .single()
-        val artists = getArtistsById(album[AlbumTable.artistIds].split(",").map { it.toLong() })
-        return Album(
-            id = album[AlbumTable.id].value,
-            name = album[AlbumTable.name],
-            artists = ArtistList(raw = album[AlbumTable.artists], artists = artists),
-        )
-    }
-
-    private fun getTrackById(id: Long): Track {
-        val track = TrackTable
-            .selectAll()
-            .where { TrackTable.id eq id }
-            .single()
-        val artists = getArtistsById(track[TrackTable.artistIds].split(",").map { it.toLong() })
-        val album = track[TrackTable.albumId]?.let { getAlbumById(it.value) }
-        return Track(
-            id = track[TrackTable.id].value,
-            name = track[TrackTable.name],
-            artists = ArtistList(raw = track[TrackTable.artists], artists = artists),
-            albumObject = album,
-        )
-    }
-
-    private fun resultRowToScrobble(row: ResultRow): Scrobble {
+    private suspend fun resultRowToScrobble(row: ResultRow): Scrobble {
         val (user, client) = getClientNameById(row[ScrobbleTable.user].value, row[ScrobbleTable.client].value)
         return Scrobble(
             id = row[ScrobbleTable.id].value,
-            metadata = getTrackById(row[ScrobbleTable.trackId].value).let { t ->
-                t.copy(
-                    artists = t.artists.copy(raw = row[ScrobbleTable.artists]),
-                    albumObject = t.asAlbum?.copy(artists = t.albumArtists!!.copy(raw = row[ScrobbleTable.albumArtists]!!)),
-                )
-            },
+            metadata = getTrackById(row[ScrobbleTable.trackId].value)
+                ?: throw IllegalStateException("track with id ${row[ScrobbleTable.trackId]} not found"),
             isDeleted = row[ScrobbleTable.isDeleted],
             duration = row[ScrobbleTable.duration],
             timePlayed = row[ScrobbleTable.timePlayed],
             timestamp = row[ScrobbleTable.timestamp],
             source = Source(user, client, row[ScrobbleTable.app], row[ScrobbleTable.sessionId]),
             associatedEvents = row[ScrobbleTable.associatedEvents].toMutableList(),
+        )
+    }
+
+    private fun resultRowToArtist(row: ResultRow): Artist =
+        Artist(
+            id = row[ArtistTable.id].value,
+            key = row[ArtistTable.key],
+            name = row[ArtistTable.name],
+            mbid = row[ArtistTable.mbid],
+        )
+
+    private fun resultRowToAlbum(row: ResultRow): Album {
+        val artists = getArtistsById(row[AlbumTable.artistIds])
+        return Album(
+            id = row[AlbumTable.id].value,
+            key = row[AlbumTable.key],
+            name = row[AlbumTable.name],
+            mbid = row[AlbumTable.mbid],
+            artists = artists,
+        )
+    }
+
+    private suspend fun resultRowToTrack(row: ResultRow): Track {
+        val artists = getArtistsById(row[TrackTable.artistIds])
+        val album = row[TrackTable.albumId]?.let {
+            getAlbumById(it.value) ?: throw IllegalStateException("album with id ${it.value} not found")
+        }
+        return Track(
+            id = row[TrackTable.id].value,
+            key = row[TrackTable.key],
+            name = row[TrackTable.name],
+            mbid = row[TrackTable.mbid],
+            artists = artists,
+            albumObject = album,
         )
     }
 }

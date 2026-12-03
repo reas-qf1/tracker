@@ -1,6 +1,7 @@
 package com.reas.tracker2
 
 import com.auth0.jwt.algorithms.Algorithm
+import com.reas.tracker2.api.v1.primitives.ErrorV1
 import com.reas.tracker2.database.AuthRepository
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.*
@@ -39,7 +40,11 @@ fun Application.installPlugins() {
         modules(module)
     }
     install(ContentNegotiation) {
-        json()
+        json(
+            Json {
+                explicitNulls = false
+            },
+        )
     }
     install(WebSockets) {
         pingPeriod = 15.seconds
@@ -80,7 +85,7 @@ fun Application.installPlugins() {
             }
 
             challenge { defaultScheme, realm ->
-                call.respond(HttpStatusCode.Unauthorized, "Token is not valid or has expired")
+                call.respond(HttpStatusCode.Unauthorized, ErrorV1("OAuth token is not valid or has expired"))
             }
         }
 
@@ -90,6 +95,7 @@ fun Application.installPlugins() {
                     val (userId, clientId) = authRepository.validateToken(token.token)
                     ClientPrincipal(userId, clientId)
                 } catch (e: AuthRepository.TokenValidationException) {
+                    respond(HttpStatusCode.Unauthorized, ErrorV1("Client token is not valid or has expired"))
                     null
                 }
             }

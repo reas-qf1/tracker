@@ -8,11 +8,14 @@ import com.reas.tracker2.Conflict
 import com.reas.tracker2.Unauthorized
 import com.reas.tracker2.api.v1.primitives.EventV1
 import com.reas.tracker2.api.v1.primitives.ScrobbleV1
+import com.reas.tracker2.api.v1.routes.TokenResponseV1
 import com.reas.tracker2.database.AuthRepository
 import com.reas.tracker2.internalsServer.LocalServer
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.*
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 class ApiV1Impl : KoinComponent {
@@ -31,7 +34,19 @@ class ApiV1Impl : KoinComponent {
         jwtAudience = audience
     }
 
-    fun register(username: String, password: String) {
+    private fun issueToken(expiryPeriod: Duration, vararg claims: Pair<String, String>): String {
+        val j = JWT
+            .create()
+            .withAudience(jwtAudience)
+            .withIssuer(jwtIssuer)
+            .withExpiresAt(Date(System.currentTimeMillis() + expiryPeriod.inWholeMilliseconds))
+        for ((name, value) in claims) {
+            j.withClaim(name, value)
+        }
+        return j.sign(Algorithm.HMAC256(jwtSecret))
+    }
+
+    fun register(username: String, password: String): TokenResponseV1 {
         if (!isValidName(username)) {
             throw BadRequest("invalid username")
         }
@@ -40,22 +55,15 @@ class ApiV1Impl : KoinComponent {
         } catch (e: AuthRepository.UserAlreadyExistsException) {
             throw Conflict(e.message)
         }
+        return login(username, password)
     }
 
-    fun login(username: String, password: String): String {
+    fun login(username: String, password: String): TokenResponseV1 {
         if (!authRepository.validate(username, password)) {
             throw Unauthorized("username or password are incorrect")
         }
 
-        val token =
-            JWT
-                .create()
-                .withAudience(jwtAudience)
-                .withIssuer(jwtIssuer)
-                .withClaim("username", username)
-                .withExpiresAt(Date(System.currentTimeMillis() + 36000000))
-                .sign(Algorithm.HMAC256(jwtSecret))
-        return token
+        return TokenResponseV1(issueToken(1.hours, "username" to username))
     }
 
     fun getClients(username: String): List<String> = authRepository.getClients(username)
@@ -78,8 +86,12 @@ class ApiV1Impl : KoinComponent {
         }
     }
 
-    fun addToken(username: String, clientName: String, expiresAt: Instant?): String =
-        authRepository.addToken(username, clientName, expiresAt ?: Instant.DISTANT_FUTURE)
+    fun addToken(username: String, clientName: String, expiresAt: Instant?): TokenResponseV1 {
+        if (!authRepository.clientExists(username, clientName)) {
+            authRepository.addClient(username, clientName)
+        }
+        return TokenResponseV1(authRepository.addToken(username, clientName, expiresAt ?: Instant.DISTANT_FUTURE))
+    }
 
     fun deleteAllTokens(username: String, clientName: String) {
         authRepository.deleteAllTokens(username, clientName)

@@ -13,11 +13,10 @@ private fun sanitize(s: String): String = s.replace("\n", " ").replace("\t", " "
 @Serializable
 data class ArtistList(
     val artists: List<Artist>,
-    val raw: String,
 ) : List<Artist> {
     val ids = artists.map { it.id }.sorted()
 
-    override fun toString(): String = raw
+    override fun toString(): String = artists.joinToString(", ") { it.name }
 
     override fun equals(other: Any?): Boolean = other is ArtistList && other.artists == artists
 
@@ -47,25 +46,12 @@ data class ArtistList(
     override fun subList(fromIndex: Int, toIndex: Int): List<Artist> = artists.subList(fromIndex, toIndex)
 }
 
-@ConsistentCopyVisibility
-@Serializable
-data class RawArtistList private constructor(
-    val raw: String,
-    val list: List<String>? = null,
-) {
-    companion object {
-        fun create(raw: String, list: List<String>? = null) =
-            RawArtistList(
-                raw = sanitize(raw),
-                list = list?.let { it.map { sanitize(it) } },
-            )
-    }
-}
-
 @Serializable
 data class Artist(
-    val name: String,
     val id: Long,
+    val key: String,
+    val name: String,
+    val mbid: String?,
 ) {
     init {
         require(id >= 0) { "artist id must be non-negative, but was $id" }
@@ -78,16 +64,18 @@ data class Artist(
 
 @Serializable
 data class Album(
-    val name: String,
-    val artists: ArtistList,
     val id: Long,
+    val key: String,
+    val name: String,
+    val mbid: String?,
+    val artists: ArtistList,
 ) {
     init {
         require(id >= 0) { "album id must be non-negative, but was $id" }
     }
 
     val artistsAsString: String
-        get() = artists.raw
+        get() = artists.toString()
 
     override fun equals(other: Any?): Boolean = other is Album && name == other.name && artists == other.artists
 
@@ -100,10 +88,12 @@ data class Album(
 
 @Serializable
 data class Track(
-    private val albumObject: Album?,
-    val name: String,
-    val artists: ArtistList,
     val id: Long,
+    val key: String,
+    val name: String,
+    val mbid: String?,
+    val artists: ArtistList,
+    private val albumObject: Album?,
 ) {
     init {
         require(id >= 0) { "track id must be non-negative, but was $id" }
@@ -112,9 +102,9 @@ data class Track(
     val albumArtists: ArtistList?
         get() = albumObject?.artists
     val artistsAsString: String
-        get() = artists.raw
+        get() = artists.toString()
     val albumArtistsAsString: String?
-        get() = albumObject?.artists?.raw
+        get() = albumObject?.artists?.toString()
     val album: String?
         get() = albumObject?.name
     val hasAlbum: Boolean
@@ -145,24 +135,64 @@ data class Track(
 
 @ConsistentCopyVisibility
 @Serializable
-data class RawMetadata private constructor(
-    val track: String,
-    val artists: RawArtistList,
-    val album: String?,
-    val albumArtists: RawArtistList?,
+data class RawArtist private constructor(
+    val id: Long?,
+    val name: String?,
+    val mbid: String?,
+) {
+    companion object {
+        fun create(id: Long? = null, name: String? = null, mbid: String? = null) = RawArtist(id, name?.let { sanitize(it) }, mbid)
+    }
+}
+
+@Serializable
+sealed class RawArtistList {
+    @Serializable
+    data class Raw(
+        val value: String,
+    ) : RawArtistList()
+
+    @Serializable
+    data class List(
+        val value: kotlin.collections.List<RawArtist>,
+    ) : RawArtistList()
+}
+
+@ConsistentCopyVisibility
+@Serializable
+data class RawAlbum private constructor(
+    val id: Long?,
+    val name: String?,
+    val mbid: String?,
+    val artists: RawArtistList?,
 ) {
     companion object {
         fun create(
-            track: String,
-            artists: RawArtistList,
-            album: String?,
-            albumArtists: RawArtistList?,
-        ) = RawMetadata(
-            track = sanitize(track),
-            artists = artists,
-            album = album?.let { sanitize(it) },
-            albumArtists = albumArtists,
-        )
+            id: Long? = null,
+            name: String? = null,
+            mbid: String? = null,
+            artists: RawArtistList? = null,
+        ) = RawAlbum(id, name?.let { sanitize(it) }, mbid, artists)
+    }
+}
+
+@ConsistentCopyVisibility
+@Serializable
+data class RawTrack private constructor(
+    val id: Long?,
+    val name: String?,
+    val mbid: String?,
+    val artists: RawArtistList?,
+    val album: RawAlbum?,
+) {
+    companion object {
+        fun create(
+            id: Long? = null,
+            name: String? = null,
+            mbid: String? = null,
+            artists: RawArtistList? = null,
+            album: RawAlbum? = null,
+        ) = RawTrack(id, name?.let { sanitize(it) }, mbid, artists, album)
     }
 }
 
@@ -198,9 +228,9 @@ data class Event(
     val albumArtists: ArtistList?
         get() = metadata.albumArtists
     val artistsAsString: String
-        get() = metadata.artists.raw
+        get() = metadata.artists.toString()
     val albumArtistsAsString: String?
-        get() = metadata.albumArtists?.raw
+        get() = metadata.albumArtists?.toString()
     val album: String?
         get() = metadata.album
     val user: String
@@ -226,7 +256,7 @@ data class Event(
 @ConsistentCopyVisibility
 @Serializable
 data class RawEvent private constructor(
-    val metadata: RawMetadata,
+    val metadata: RawTrack,
     val duration: Duration,
     val info: EventInfo,
     val source: Source,
@@ -244,10 +274,7 @@ data class RawEvent private constructor(
 
     companion object {
         fun create(
-            track: String,
-            artists: RawArtistList,
-            album: String?,
-            albumArtists: RawArtistList?,
+            track: RawTrack,
             duration: Duration,
             timestamp: Instant,
             position: Duration,
@@ -255,12 +282,7 @@ data class RawEvent private constructor(
             speed: Double,
             source: Source,
         ) = RawEvent(
-            metadata = RawMetadata.create(
-                track = track,
-                artists = artists,
-                album = album,
-                albumArtists = albumArtists,
-            ),
+            metadata = track,
             duration = duration.coerceAtLeast(Duration.ZERO),
             info = EventInfo(
                 timestamp = timestamp,
@@ -307,9 +329,9 @@ data class Scrobble(
     val albumArtists: ArtistList?
         get() = metadata.albumArtists
     val artistsAsString: String
-        get() = metadata.artists.raw
+        get() = metadata.artists.toString()
     val albumArtistsAsString: String?
-        get() = metadata.albumArtists?.raw
+        get() = metadata.albumArtists?.toString()
     val album: String?
         get() = metadata.album
     val asAlbum: Album?

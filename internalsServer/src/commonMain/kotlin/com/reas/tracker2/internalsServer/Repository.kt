@@ -11,17 +11,34 @@ interface Repository {
     suspend fun <T> writeTransaction(block: suspend () -> T): T
 
     // operations for working with & registering raw metadata
-    suspend fun getArtists(names: List<String>): List<Artist>
+    suspend fun getArtist(key: String): Artist?
 
-    suspend fun getAlbum(name: String, artists: ArtistList): Album?
+    suspend fun getAlbum(key: String): Album?
 
-    suspend fun getTrack(name: String, artists: ArtistList, album: Album?): Track?
+    suspend fun getTrack(key: String): Track?
 
-    suspend fun insertTrack(name: String, artists: ArtistList, album: Album?): Long
+    suspend fun getArtistById(id: Long): Artist?
 
-    suspend fun insertAlbum(name: String, artists: ArtistList): Long
+    suspend fun getAlbumById(id: Long): Album?
 
-    suspend fun insertArtists(artists: List<String>): List<Long>
+    suspend fun getTrackById(id: Long): Track?
+
+    suspend fun insertArtist(key: String, name: String, mbid: String?): Long
+
+    suspend fun insertAlbum(
+        key: String,
+        name: String,
+        mbid: String?,
+        artists: ArtistList,
+    ): Long
+
+    suspend fun insertTrack(
+        key: String,
+        name: String,
+        mbid: String?,
+        artists: ArtistList,
+        album: Album?,
+    ): Long
 
     suspend fun associateArtistsWithAlbum(albumId: Long, artists: ArtistList)
 
@@ -30,9 +47,9 @@ interface Repository {
     // scrobbles
     suspend fun getScrobble(id: Uuid): Scrobble?
 
-    suspend fun insertScrobble(scrobble: Scrobble)
+    suspend fun upsertScrobble(scrobble: Scrobble)
 
-    suspend fun insertScrobbles(scrobbles: List<Scrobble>)
+    suspend fun upsertScrobbles(scrobbles: List<Scrobble>)
 
     suspend fun updateScrobbleEvents(scrobbles: List<Scrobble>)
 

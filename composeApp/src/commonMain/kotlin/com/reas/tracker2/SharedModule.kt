@@ -6,6 +6,7 @@ import com.reas.tracker2.internalsServer.EventProcessor
 import com.reas.tracker2.internalsServer.HolePlugger
 import com.reas.tracker2.internalsServer.LocalServer
 import com.reas.tracker2.internalsServer.Repository
+import com.reas.tracker2.internalsServer.mbid.MusicBrainzClient
 import com.reas.tracker2.network.KtorNetworkRepository
 import com.reas.tracker2.network.NetworkRepository
 import com.reas.tracker2.network.httpClient
@@ -41,6 +42,7 @@ val sharedModule = module {
 
     singleOf(::EventProcessor)
     singleOf(::HolePlugger)
+    singleOf(::MusicBrainzClient)
     singleOf(::LocalServer)
     singleOf(::InMemoryLog)
     singleOf(::SecretManager)
