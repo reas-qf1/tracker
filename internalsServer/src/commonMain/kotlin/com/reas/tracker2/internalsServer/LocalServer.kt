@@ -5,6 +5,9 @@ import com.reas.tracker2.internalsServer.mbid.SuspendLazy
 import com.reas.tracker2.internalsServer.mbid.toRawArtistList
 import com.reas.tracker2.shared.*
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlin.time.Duration
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 class LocalServer(
     private val repository: Repository,
@@ -40,6 +43,33 @@ class LocalServer(
             return@writeTransaction (newScrobbles + updatedScrobbles)
                 .filter { scrobble -> !scrobble.isDeleted }
                 .map { refreshEdits(it) }
+        }
+
+    @OptIn(ExperimentalUuidApi::class)
+    override suspend fun submitManual(scrobbles: List<RawScrobble>): List<Scrobble> =
+        repository.writeTransaction {
+            val registered = scrobbles.map { scrobble ->
+                Scrobble(
+                    id = Uuid.generateV4(),
+                    metadata = registerTrack(scrobble.metadata),
+                    isManual = true,
+                    isDeleted = false,
+                    duration = scrobble.duration,
+                    timestamp = scrobble.timestamp,
+                    timePlayed = scrobble.timePlayed,
+                    source = scrobble.source,
+                    associatedEvents = mutableListOf(
+                        EventInfo(
+                            timestamp = scrobble.timestamp,
+                            position = Duration.ZERO,
+                            state = EventState.STOPPED,
+                            speed = 1.0,
+                        ),
+                    ),
+                )
+            }
+            repository.upsertScrobbles(registered)
+            return@writeTransaction registered
         }
 
     private fun separateArtists(artists: String): List<String> = artists.split(" & ")

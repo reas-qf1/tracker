@@ -66,6 +66,7 @@ object ScrobbleTable : UuidTable("scrobbles") {
     val user = reference("user", UserTable.id)
     val client = reference("client", ClientTable.id)
     val trackId = reference("track_id", TrackTable.id).index()
+    val isManual = bool("is_manual")
     val isDeleted = bool("is_deleted")
     val timestamp = long("timestamp").transform(InstantTransformer()).index()
     val duration = long("duration").transform(DurationTransformer())

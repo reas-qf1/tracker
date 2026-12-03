@@ -6,8 +6,8 @@ import com.reas.tracker2.BadRequest
 import com.reas.tracker2.ClientPrincipal
 import com.reas.tracker2.Conflict
 import com.reas.tracker2.Unauthorized
-import com.reas.tracker2.api.v1.primitives.EventV1
 import com.reas.tracker2.api.v1.primitives.ScrobbleV1
+import com.reas.tracker2.api.v1.primitives.SubmitUnitV1
 import com.reas.tracker2.api.v1.routes.TokenResponseV1
 import com.reas.tracker2.database.AuthRepository
 import com.reas.tracker2.internalsServer.LocalServer
@@ -105,6 +105,9 @@ class ApiV1Impl : KoinComponent {
         authRepository.deleteTokenByHash(username, hash)
     }
 
-    suspend fun submit(events: List<EventV1>, client: ClientPrincipal): List<ScrobbleV1> =
+    suspend fun submit(events: List<SubmitUnitV1>, client: ClientPrincipal): List<ScrobbleV1> =
         server.submit(events.map { it.toEvent(client.username, client.clientName) }).map { ScrobbleV1.from(it) }
+
+    suspend fun submitManual(events: List<SubmitUnitV1>, client: ClientPrincipal): List<ScrobbleV1> =
+        server.submitManual(events.map { it.toScrobble(client.username, client.clientName) }).map { ScrobbleV1.from(it) }
 }

@@ -66,6 +66,7 @@ data class ScrobbleWithData(
             id = scrobble.id,
             metadata = (metadata ?: throw IllegalStateException("track id not found $scrobble"))
                 .toObject(),
+            isManual = scrobble.isManual,
             isDeleted = scrobble.isDeleted,
             timestamp = scrobble.timestamp,
             duration = scrobble.duration,

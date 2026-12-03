@@ -19,6 +19,7 @@ import kotlin.uuid.Uuid
 data class ScrobbleEntity(
     @PrimaryKey val id: Uuid,
     val trackId: Long,
+    val isManual: Boolean,
     val isDeleted: Boolean,
     val timestamp: Instant,
     val duration: Duration,

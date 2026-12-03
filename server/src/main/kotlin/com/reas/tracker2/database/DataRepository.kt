@@ -153,6 +153,7 @@ class DataRepository(
             ScrobbleTable.upsert {
                 it[ScrobbleTable.id] = scrobble.id
                 it[ScrobbleTable.trackId] = scrobble.metadata.id
+                it[ScrobbleTable.isManual] = scrobble.isManual
                 it[ScrobbleTable.isDeleted] = scrobble.isDeleted
                 it[ScrobbleTable.timestamp] = scrobble.timestamp
                 it[ScrobbleTable.duration] = scrobble.duration
@@ -174,6 +175,7 @@ class DataRepository(
                 val (userId, clientId) = getClientIdByName(scrobble.source.user, scrobble.source.client)
                 this[ScrobbleTable.id] = scrobble.id
                 this[ScrobbleTable.trackId] = scrobble.metadata.id
+                this[ScrobbleTable.isManual] = scrobble.isManual
                 this[ScrobbleTable.isDeleted] = scrobble.isDeleted
                 this[ScrobbleTable.timestamp] = scrobble.timestamp
                 this[ScrobbleTable.duration] = scrobble.duration
@@ -221,6 +223,7 @@ class DataRepository(
                 .andWhere { ScrobbleTable.client eq clientId }
                 .andWhere { ScrobbleTable.app eq source.app }
                 .andWhere { ScrobbleTable.timestamp lessEq timestamp }
+                .andWhere { ScrobbleTable.isManual eq false }
                 .orderBy(ScrobbleTable.timestamp, SortOrder.DESC)
                 .limit(1)
                 .singleOrNull()
@@ -236,6 +239,7 @@ class DataRepository(
                 .andWhere { ScrobbleTable.client eq clientId }
                 .andWhere { ScrobbleTable.app eq source.app }
                 .andWhere { ScrobbleTable.timestamp greater timestamp }
+                .andWhere { ScrobbleTable.isManual eq false }
                 .orderBy(ScrobbleTable.timestamp, SortOrder.DESC)
                 .limit(1)
                 .singleOrNull()
@@ -329,6 +333,7 @@ class DataRepository(
             id = row[ScrobbleTable.id].value,
             metadata = getTrackById(row[ScrobbleTable.trackId].value)
                 ?: throw IllegalStateException("track with id ${row[ScrobbleTable.trackId]} not found"),
+            isManual = row[ScrobbleTable.isManual],
             isDeleted = row[ScrobbleTable.isDeleted],
             duration = row[ScrobbleTable.duration],
             timePlayed = row[ScrobbleTable.timePlayed],

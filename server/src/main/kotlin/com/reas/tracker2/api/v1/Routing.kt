@@ -90,14 +90,11 @@ fun Route.apiV1() {
             wrap {
                 val username = call.usernameFromJwt()
                 val token = call.receiveText()
-                api.deleteToken(username, token)
-            }
-        }
-        delete("/tokenHash") {
-            wrap {
-                val username = call.usernameFromJwt()
-                val token = call.receiveText().hexToByteArray()
-                api.deleteTokenByHash(username, token)
+                if (call.queryParameters.contains("hash")) {
+                    api.deleteTokenByHash(username, token.hexToByteArray())
+                } else {
+                    api.deleteToken(username, token)
+                }
             }
         }
     }
@@ -107,7 +104,11 @@ fun Route.apiV1() {
             wrap {
                 val client = call.client()
                 val events = call.parseBody<SubmitRequestV1>()
-                api.submit(events.events, client)
+                if (call.queryParameters.contains("manual")) {
+                    api.submitManual(events.events, client)
+                } else {
+                    api.submit(events.events, client)
+                }
             }
         }
     }

@@ -39,7 +39,7 @@ interface ScrobbleDao {
     @Query(
         """
         SELECT * FROM scrobbles
-        WHERE sourceDevice = :device AND sourceApp = :app AND timestamp <= :timestamp
+        WHERE sourceDevice = :device AND sourceApp = :app AND timestamp <= :timestamp AND isManual = 0
         ORDER BY timestamp DESC LIMIT 1
      """,
     )
@@ -49,7 +49,7 @@ interface ScrobbleDao {
     @Query(
         """
         SELECT * FROM scrobbles
-        WHERE sourceDevice = :device AND sourceApp = :app AND timestamp > :timestamp
+        WHERE sourceDevice = :device AND sourceApp = :app AND timestamp > :timestamp AND isManual = 0
         ORDER BY timestamp DESC LIMIT 1
      """,
     )
@@ -99,7 +99,7 @@ interface ScrobbleDao {
 
     @Query(
         """
-        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, SUM(timePlayed) as timePlayed FROM scrobbles
+        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, artists.mbid as mbid, SUM(timePlayed) as timePlayed FROM scrobbles
         JOIN track_artists ON scrobbles.trackId = track_artists.trackId
         JOIN artists ON track_artists.artistId = artists.artistId
         WHERE $inTimeRange AND $isNotSkip
@@ -110,7 +110,7 @@ interface ScrobbleDao {
 
     @Query(
         """
-        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, SUM(timePlayed) as timePlayed FROM scrobbles
+        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, artists.mbid as mbid, SUM(timePlayed) as timePlayed FROM scrobbles
         JOIN track_artists ON scrobbles.trackId = track_artists.trackId
         JOIN artists ON track_artists.artistId = artists.artistId
         WHERE $inTimeRange AND $isNotSkip
@@ -121,7 +121,7 @@ interface ScrobbleDao {
 
     @Query(
         """
-        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, COUNT(*) as playCount FROM scrobbles
+        SELECT artists.artistId as id, artists."key" as "key", artists.name as name, artists.mbid as mbid, COUNT(*) as playCount FROM scrobbles
         JOIN track_artists ON scrobbles.trackId = track_artists.trackId
         JOIN artists ON track_artists.artistId = artists.artistId
         WHERE $inTimeRange AND $isFullPlay

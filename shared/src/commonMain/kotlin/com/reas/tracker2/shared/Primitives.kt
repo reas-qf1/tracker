@@ -295,6 +295,32 @@ data class RawEvent private constructor(
     }
 }
 
+@ConsistentCopyVisibility
+@Serializable
+data class RawScrobble private constructor(
+    val metadata: RawTrack,
+    val duration: Duration,
+    val timestamp: Instant,
+    val timePlayed: Duration,
+    val source: Source,
+) {
+    companion object {
+        fun create(
+            track: RawTrack,
+            duration: Duration,
+            timestamp: Instant,
+            timePlayed: Duration,
+            source: Source,
+        ) = RawScrobble(
+            metadata = track,
+            duration = duration.coerceAtLeast(Duration.ZERO),
+            timestamp = timestamp,
+            timePlayed = timePlayed,
+            source = source,
+        )
+    }
+}
+
 @Serializable
 data class Source(
     val user: String,
@@ -315,6 +341,7 @@ data class Source(
 data class Scrobble(
     val id: Uuid,
     val metadata: Track,
+    val isManual: Boolean,
     val isDeleted: Boolean,
     val duration: Duration,
     val timestamp: Instant,
@@ -395,6 +422,7 @@ data class Scrobble(
             Scrobble(
                 id = Uuid.generateV4(),
                 metadata = event.metadata,
+                isManual = false,
                 isDeleted = false,
                 duration = event.duration,
                 timestamp = event.timestamp,

@@ -20,6 +20,7 @@ class AppRepository(
         ScrobbleEntity(
             id = id,
             trackId = metadata.id,
+            isManual = isManual,
             isDeleted = isDeleted,
             timestamp = timestamp,
             duration = duration,
